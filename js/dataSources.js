@@ -23,58 +23,72 @@ const DataSources = (function(){
     }
   }
 
-  // fetch realtime via 新浪 hq.sinajs.cn（使用 script 注入）
+  // fetch realtime via 新浪 hq.sinajs.cn（直接HTTP请求）
   async function fetchSinaRealtime(code, retryCount = 2){
     // 通过本地代理服务器访问
     const baseUrl = `http://localhost:8001/proxy/https://hq.sinajs.cn/list=${code}`;
     try{
-      const varName = 'hq_str_' + code;
       for(let i = 0; i <= retryCount; i++) {
         try{
-          // 先清除可能存在的旧数据
-          if(window[varName]) delete window[varName];
+          const response = await fetch(baseUrl);
+          const text = await response.text();
           
-          await window.utils.jsonp(baseUrl, { 
-            globalVar: varName, 
-            timeoutMs: 4000
-          });
-          
-          // 检查是否成功获取数据
-          if(window[varName]) break;
-          
-          if(i < retryCount) {
-            window.utils.logRun(`新浪数据获取重试 ${i+1}/${retryCount}`);
-            await new Promise(res => setTimeout(res, 1000));
-            continue;
+          if(!text || text.trim() === ''){
+            if(i < retryCount) {
+              window.utils.logRun(`新浪数据为空，重试 ${i+1}/${retryCount}`);
+              await new Promise(res => setTimeout(res, 1000));
+              continue;
+            }
+            return { error: 'empty_response', source: 'sina' };
           }
+
+          // 解析返回的数据
+          let dataStr = text.trim();
+          
+          // 如果是JavaScript变量格式，提取数据部分
+          if(dataStr.startsWith('var hq_str_')){
+            const match = dataStr.match(/var hq_str_[^=]+=["']([^"']+)["'];?/);
+            if(match) {
+              dataStr = match[1];
+            }
+          } else if(dataStr.includes('=')){
+            // 处理其他格式的赋值语句
+            const parts = dataStr.split('=');
+            if(parts.length >= 2){
+              dataStr = parts[1].replace(/["';]/g, '').trim();
+            }
+          }
+
+          // 解析CSV格式的数据
+          const parts = dataStr.split(',');
+          if(parts.length < 9){
+            if(i < retryCount) {
+              window.utils.logRun(`新浪数据格式异常，重试 ${i+1}/${retryCount}`);
+              await new Promise(res => setTimeout(res, 1000));
+              continue;
+            }
+            return { error: 'invalid_format', source: 'sina', raw: dataStr };
+          }
+
+          return { 
+            source: 'sina', 
+            name: parts[0], 
+            price: parseFloat(parts[3]) || null, 
+            open: parseFloat(parts[1]) || null, 
+            preclose: parseFloat(parts[2]) || null, 
+            high: parseFloat(parts[4]) || null, 
+            low: parseFloat(parts[5]) || null, 
+            volume: parseFloat(parts[8]) || null 
+          };
         }catch(e){
-          window.utils.logError(`新浪数据获取失败 (${i+1}/${retryCount}): ${e.message}`);
+          window.utils.logError(`新浪数据获取失败 (${i+1}/${retryCount+1}): ${e.message}`);
           if(i < retryCount) {
             await new Promise(res => setTimeout(res, 1000));
             continue;
           }
-          // 最后一次重试也失败，继续尝试直接读取（兼容性处理）
+          return { error: e.message, source: 'sina' };
         }
       }
-
-      const raw = window[varName] || null;
-      if(!raw){
-        // 尝试从页面最后一个 script 标签中提取文本（后备）
-        const scripts = Array.from(document.scripts).reverse();
-        let foundText = null;
-        for(const s of scripts){ if(s.innerText && s.innerText.indexOf(code) >= 0){ foundText = s.innerText; break; } }
-        if(foundText){
-          const m = foundText.match(new RegExp(`${varName}=(?:\\"|')?([^\\"';]+)`));
-          if(m) raw = m[1];
-        }
-      }
-
-      if(!raw){
-        return { error: 'empty_response', source: 'sina' };
-      }
-      // 直接解析字符串
-      const parts = raw.split(',');
-      return { source: 'sina', name: parts[0], price: parseFloat(parts[3]) || null, open: parseFloat(parts[1])||null, preclose: parseFloat(parts[2])||null, high: parseFloat(parts[4])||null, low: parseFloat(parts[5])||null, volume: parseFloat(parts[8])||null };
     }catch(err){
       return { error: err.message, source: 'sina' };
     }

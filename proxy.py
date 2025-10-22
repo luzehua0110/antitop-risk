@@ -73,8 +73,23 @@ class ProxyHandler(BaseHTTPRequestHandler):
                     
                     # 针对 JSONP 响应特殊处理
                     if 'sinajs.cn' in parsed.netloc:
-                        # 确保响应是正确的 JavaScript
-                        content = content.decode('gbk').encode('utf-8')
+                        # 确保响应是正确的 JavaScript，新浪接口返回GBK编码
+                        try:
+                            content_str = content.decode('gbk')
+                            # 确保返回的是有效的JavaScript变量赋值
+                            if not content_str.startswith('var hq_str_'):
+                                # 如果不是标准格式，尝试构造
+                                if '=' in content_str:
+                                    parts = content_str.split('=', 1)
+                                    if len(parts) == 2:
+                                        var_name = parts[0].strip()
+                                        var_value = parts[1].strip().rstrip(';')
+                                        content_str = f"var {var_name}={var_value};"
+                            content = content_str.encode('utf-8')
+                        except UnicodeDecodeError:
+                            # 如果GBK解码失败，尝试UTF-8
+                            content_str = content.decode('utf-8')
+                            content = content_str.encode('utf-8')
                     elif 'sina.com.cn' in parsed.netloc and 'json' in content_type.lower():
                         # K线数据接口特殊处理
                         try:
