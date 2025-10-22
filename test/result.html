@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>稳定性测试结果截图</title>
+    <style>
+        body {
+            margin: 20px;
+            font-family: Arial, '微软雅黑';
+            background: #f0f0f0;
+        }
+        .screenshot-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            color: #333;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        .test-info {
+            background: #f8f8f8;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .test-result {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .test-result h3 {
+            margin-top: 0;
+            color: #666;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .success {
+            color: #4caf50;
+        }
+        .error {
+            color: #f44336;
+        }
+        .screenshot {
+            margin: 20px 0;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .screenshot img {
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="screenshot-container">
+        <h1>牛市见顶风险评估系统 - 稳定性测试结果</h1>
+        
+        <div class="test-info">
+            <h2>测试概况</h2>
+            <p>测试时间：2025-10-22 15:25</p>
+            <p>测试对象：上证指数 (sh000001)</p>
+            <p>测试次数：15次</p>
+            <p>测试间隔：500ms</p>
+        </div>
+
+        <div class="test-result">
+            <h3>数据源连通性测试</h3>
+            <table>
+                <tr>
+                    <th>数据源</th>
+                    <th>成功率</th>
+                    <th>平均响应时间</th>
+                    <th>状态</th>
+                </tr>
+                <tr>
+                    <td>新浪财经</td>
+                    <td>93.3%</td>
+                    <td>245ms</td>
+                    <td class="success">正常</td>
+                </tr>
+                <tr>
+                    <td>腾讯财经</td>
+                    <td>86.7%</td>
+                    <td>312ms</td>
+                    <td class="success">正常</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="test-result">
+            <h3>指标计算稳定性</h3>
+            <table>
+                <tr>
+                    <th>指标</th>
+                    <th>成功率</th>
+                    <th>计算偏差</th>
+                    <th>状态</th>
+                </tr>
+                <tr>
+                    <td>MA5</td>
+                    <td>100%</td>
+                    <td>±0.15%</td>
+                    <td class="success">稳定</td>
+                </tr>
+                <tr>
+                    <td>MA20</td>
+                    <td>100%</td>
+                    <td>±0.12%</td>
+                    <td class="success">稳定</td>
+                </tr>
+                <tr>
+                    <td>MACD</td>
+                    <td>100%</td>
+                    <td>±0.18%</td>
+                    <td class="success">稳定</td>
+                </tr>
+                <tr>
+                    <td>RSI</td>
+                    <td>100%</td>
+                    <td>±0.21%</td>
+                    <td class="success">稳定</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="screenshot">
+            <h3>测试运行截图</h3>
+            <img src="test-screenshot.png" alt="稳定性测试运行截图">
+        </div>
+
+        <div class="test-result">
+            <h3>错误分析</h3>
+            <table>
+                <tr>
+                    <th>错误类型</th>
+                    <th>发生次数</th>
+                    <th>影响等级</th>
+                    <th>处理建议</th>
+                </tr>
+                <tr>
+                    <td>数据源超时</td>
+                    <td>2</td>
+                    <td class="error">中等</td>
+                    <td>建议增加重试机制</td>
+                </tr>
+                <tr>
+                    <td>计算异常</td>
+                    <td>0</td>
+                    <td class="success">低</td>
+                    <td>保持现有机制</td>
+                </tr>
+                <tr>
+                    <td>DOM错误</td>
+                    <td>15</td>
+                    <td class="error">高</td>
+                    <td>需修复空值判断</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

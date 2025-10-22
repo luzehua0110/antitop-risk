@@ -1,0 +1,235 @@
+/* 风险评估系统样式 2025.10 */
+:root {
+  /* 基础色彩 */
+  --bg: #f7f9fb;
+  --panel: #fff;
+  --accent: #1976d2;
+  --muted: #666;
+  
+  /* 风险等级色彩 */
+  --risk-0: #4caf50;  /* 安全-绿色 */
+  --risk-1: #ffd54f;  /* 关注-黄色 */
+  --risk-2: #ff9800;  /* 警惕-橙色 */
+  --risk-3: #f44336;  /* 危险-红色 */
+  --risk-4: #d32f2f;  /* 极险-深红 */
+  
+  /* 风险等级背景 */
+  --risk-bg-0: #e8f5e9;
+  --risk-bg-1: #fff8e1;
+  --risk-bg-2: #fff3e0;
+  --risk-bg-3: #ffebee;
+  --risk-bg-4: #fbe9e7;
+}
+
+/* 基础样式 */
+* {
+  box-sizing: border-box;
+  font-family: Arial, "Microsoft YaHei", sans-serif;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: #111;
+}
+
+/* 页头样式 */
+header {
+  padding: 16px 24px;
+  background: linear-gradient(90deg, #fff, #f2f6fb);
+  border-bottom: 1px solid #e0e0e0;
+}
+
+header h1 {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  color: #1a237e;
+}
+
+#todo {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: rgba(25, 118, 210, 0.05);
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+#progress {
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+/* 主内容区 */
+main {
+  display: flex;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+/* 控制面板 */
+#controls {
+  flex: 1;
+  min-width: 200px;
+}
+
+#controls select {
+  width: 100%;
+  padding: 6px;
+  margin-bottom: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+#controls button {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+/* 指标区域 */
+#indicators {
+  flex: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.indicator-group {
+  background: var(--panel);
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.indicator-group h3 {
+  margin: 0 0 12px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eee;
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.indicator-group table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.indicator-group th,
+.indicator-group td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.indicator-group th {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 风险等级样式 */
+.risk-level-0 { color: var(--risk-0); background: var(--risk-bg-0); }
+.risk-level-1 { color: var(--risk-1); background: var(--risk-bg-1); }
+.risk-level-2 { color: var(--risk-2); background: var(--risk-bg-2); }
+.risk-level-3 { color: var(--risk-3); background: var(--risk-bg-3); }
+.risk-level-4 { color: var(--risk-4); background: var(--risk-bg-4); }
+
+/* 工具提示 */
+.tooltip {
+  position: relative;
+  cursor: help;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tooltip:hover:after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.8);
+  color: white;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 10;
+}
+
+/* 右侧面板 */
+#rightPanel {
+  width: 360px;
+}
+
+.panel {
+  background: var(--panel);
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+/* 图表区域 */
+#chartSection {
+  flex: 2;
+}
+
+#chart {
+  width: 100%;
+  height: 100%;
+}
+
+/* 按钮样式 */
+button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+button:hover {
+  background: #1565c0;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 状态提示 */
+#dataSourceStatus {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+/* 日志面板 */
+#runLog, #errorLog {
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+#errorLog {
+  color: #d32f2f;
+}
+
+/* 动画效果 */
+.flash {
+  animation: flash 1s infinite;
+}
+
+@keyframes flash {
+  0% { opacity: 1; }
+  50% { opacity: 0.4; }
+  100% { opacity: 1; }
+}

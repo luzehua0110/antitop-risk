@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>单元测试</title>
+    <style>
+        .test-case { margin: 10px; padding: 10px; border: 1px solid #ddd; }
+        .pass { background: #e8f5e9; }
+        .fail { background: #ffebee; }
+        #results { margin-top: 20px; }
+    </style>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div id="testContainer">
+        <h2>单元测试</h2>
+        <div id="results"></div>
+
+        <!-- 测试用的DOM元素 -->
+        <div style="display: none;">
+            <div id="progress"></div>
+            <div id="todo"></div>
+            <div id="indicators">
+                <div class="indicator-group" id="sentimentIndicators">
+                    <table><tbody id="sentimentTable"></tbody></table>
+                </div>
+                <div class="indicator-group" id="technicalIndicators">
+                    <table><tbody id="technicalTable"></tbody></table>
+                </div>
+                <div class="indicator-group" id="macroIndicators">
+                    <table><tbody id="macroTable"></tbody></table>
+                </div>
+                <div id="riskLevel"></div>
+                <div id="riskLevelText"></div>
+                <div id="riskDetail"></div>
+            </div>
+            <div id="chart"></div>
+            <div id="runLog"></div>
+            <div id="errorLog"></div>
+        </div>
+    </div>
+
+    <!-- 系统脚本 -->
+    <script src="../js/utils.js"></script>
+    <script src="../js/dataSources.js"></script>
+    <script src="../js/indicators.js"></script>
+    <script src="../js/ui.js"></script>
+
+    <!-- 测试脚本 -->
+    <script>
+    const TestRunner = {
+        results: [],
+        
+        assert(condition, message) {
+            if (!condition) throw new Error(message);
+        },
+        
+        assertEqual(actual, expected, message) {
+            if (actual !== expected) {
+                throw new Error(`${message || 'Assertion failed'}: expected ${expected}, got ${actual}`);
+            }
+        },
+        
+        async runTest(name, testFn) {
+            const resultEl = document.createElement('div');
+            resultEl.className = 'test-case';
+            try {
+                await testFn();
+                resultEl.classList.add('pass');
+                resultEl.textContent = `✓ ${name}`;
+                this.results.push({ name, passed: true });
+            } catch (e) {
+                resultEl.classList.add('fail');
+                resultEl.textContent = `✗ ${name}: ${e.message}`;
+                this.results.push({ name, passed: false, error: e.message });
+            }
+            document.getElementById('results').appendChild(resultEl);
+        },
+        
+        summarize() {
+            const total = this.results.length;
+            const passed = this.results.filter(r => r.passed).length;
+            const summary = document.createElement('div');
+            summary.innerHTML = `
+                <h3>测试结果</h3>
+                <p>总计: ${total} 通过: ${passed} 失败: ${total - passed}</p>
+            `;
+            document.getElementById('results').prepend(summary);
+        }
+    };
+
+    // 测试用例
+    async function runTests() {
+        // 测试工具类函数
+        await TestRunner.runTest('工具类-风险等级样式', () => {
+            const style = window.utils.riskClass(2);
+            TestRunner.assertEqual(style, 'risk-level-2', '风险等级样式类名不正确');
+        });
+
+        // 测试UI渲染
+        await TestRunner.runTest('UI-进度显示', () => {
+            UI.renderProgress('测试进度');
+            const progress = document.getElementById('progress');
+            TestRunner.assertEqual(progress.textContent, '测试进度', '进度显示不正确');
+        });
+
+        await TestRunner.runTest('UI-待办列表', () => {
+            UI.renderTodo(['测试项1', '测试项2']);
+            const todo = document.getElementById('todo');
+            TestRunner.assert(todo.innerHTML.includes('测试项1'), '待办列表渲染不正确');
+        });
+
+        // 测试指标渲染
+        await TestRunner.runTest('UI-指标渲染', () => {
+            const mockResult = {
+                indicators: [
+                    {
+                        id: 'test1',
+                        name: '测试指标1',
+                        group: 'PRICE_TREND',
+                        value: '100',
+                        unit: '%',
+                        level: 2,
+                        meaning: '测试含义',
+                        method: '测试方法',
+                        trend: 'up'
+                    }
+                ],
+                overallLevel: 2
+            };
+            UI.renderIndicators(mockResult);
+            const technicalTable = document.getElementById('technicalTable');
+            TestRunner.assert(
+                technicalTable.innerHTML.includes('测试指标1'),
+                '指标渲染不正确'
+            );
+        });
+
+        // 测试图表渲染
+        await TestRunner.runTest('UI-图表渲染', () => {
+            if (typeof echarts === 'undefined') {
+                console.warn('ECharts not found, skipping chart rendering test.');
+                return;
+            }
+            const mockKline = {
+                data: [
+                    { day: '2025-10-22', close: 100, volume: 1000 },
+                    { day: '2025-10-21', close: 101, volume: 1100 }
+                ]
+            };
+            UI.renderChart(mockKline);
+            const chart = document.getElementById('chart');
+            TestRunner.assert(chart, '图表容器不存在');
+        });
+
+        // 测试错误处理
+        await TestRunner.runTest('UI-错误处理', () => {
+            UI.renderIndicators({ error: '测试错误' });
+            const tables = document.querySelectorAll('.indicator-group tbody');
+            let hasError = false;
+            tables.forEach(table => {
+                if (table.textContent.includes('测试错误')) hasError = true;
+            });
+            TestRunner.assert(hasError, '错误信息渲染不正确');
+        });
+
+        // 测试数据源
+        await TestRunner.runTest('数据源-K线数据结构', () => {
+            const mockKline = DataSources.fetchKline('sh000001', 1);
+            TestRunner.assert(mockKline instanceof Promise, 'K线数据获取方法不是Promise');
+        });
+
+        // 测试指标计算
+        await TestRunner.runTest('指标-基础计算', () => {
+            const mockData = {
+                price: 100,
+                kline: {
+                    data: [
+                        { close: 100, volume: 1000 },
+                        { close: 101, volume: 1100 }
+                    ]
+                }
+            };
+            const analysis = Indicators.analyze(mockData);
+            TestRunner.assert(analysis, '指标计算结果为空');
+        });
+
+        TestRunner.summarize();
+    }
+
+    // 执行测试
+    window.addEventListener('DOMContentLoaded', runTests);
+    </script>
+</body>
+</html>

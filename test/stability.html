@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>指标模块与数据源测试</title>
+  <style>
+    body{margin:20px;font-family:Arial,'微软雅黑'}
+    .panel{margin:10px 0;padding:10px;background:#f5f5f5;border-radius:4px}
+    pre{background:#fff;padding:10px;max-height:400px;overflow:auto}
+    button{padding:8px 16px;margin:4px;cursor:pointer}
+    .progress{height:20px;background:#eee;margin:10px 0}
+    .progress div{height:100%;background:#4caf50;width:0%;transition:width 0.2s}
+    table{width:100%;border-collapse:collapse;margin:10px 0}
+    th,td{border:1px solid #ddd;padding:8px;text-align:left}
+    th{background:#f0f0f0}
+    tr:nth-child(even){background:#f9f9f9}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="../js/utils.js"></script>
+  <script src="../js/dataSources.js"></script>
+  <script src="../js/indicators.js"></script>
+  <script src="collector.js"></script>
+  <script src="analyzer.js"></script>
+  <script src="progress.js"></script>
+</head>
+<body>
+  <h2>牛市见顶指标系统 - 稳定性测试</h2>
+  
+  <div class="panel">
+    <div>
+      <label>指数: <select id="code">
+        <option value="sh000001">上证指数</option>
+        <option value="sz399001">深证成指</option>
+      </select></label>
+      <label>测试次数: <input type="number" id="times" value="15" min="3" max="50"></label>
+      <label>间隔(ms): <input type="number" id="interval" value="500" min="100"></label>
+      <label title="选择此项将持续进行测试，直到手动停止"><input type="checkbox" id="autoMode"> 自动持续测试</label>
+      <button onclick="runTest()" id="startBtn">开始测试</button>
+      <button onclick="stopTest()" id="stopBtn" disabled>停止测试</button>
+      <button onclick="exportReport()">导出报告</button>
+    </div>
+    <div class="progress"><div id="prog"></div></div>
+    <div id="autoStats" style="display:none">
+      <p>持续测试统计:</p>
+      <span>总轮次: <b id="totalRounds">0</b></span>
+      <span style="margin-left:20px">成功率: <b id="successRate">0%</b></span>
+      <span style="margin-left:20px">平均响应: <b id="avgResponse">0ms</b></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>数据源连通性</h3>
+    <table id="sourceStats">
+      <tr><th>数据源</th><th>成功率</th><th>均值</th><th>标准差</th><th>误差范围</th></tr>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>指标稳定性</h3>
+    <table id="indStats">
+      <tr><th>指标</th><th>成功率</th><th>均值</th><th>标准差</th><th>风险等级分布</th></tr>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h3>测试日志</h3>
+    <pre id="log"></pre>
+  </div>
+
+  <script>
+    let testResults = null;
+    let isAutoTesting = false;
+    let autoTestData = {
+        totalRounds: 0,
+        successCount: 0,
+        totalResponseTime: 0,
+        startTime: null,
+        allResults: []
+    };
+    
+    // 重试操作辅助函数
+    async function retryOperation(operation, maxRetries = 3) {
+        let lastError;
+        for(let i = 0; i < maxRetries; i++) {
+            try {
+                return await operation();
+            } catch(error) {
+                lastError = error;
+                console.log(`Attempt ${i + 1} failed:`, error);
+                if(i < maxRetries - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, i))); // 指数退避
+                }
+            }
+        }
+        throw lastError;
+    }
+
+    function log(msg){
+      const el = document.getElementById('log');
+      if (el) {
+        const time = new Date().toLocaleTimeString();
+        el.textContent = `[${time}] ${msg}\n` + el.textContent;
+      } else {
+        console.log(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      }
+    }
+
+    // 统计：计算均值和标准差
+    function stats(arr){
+      if(!arr || !arr.length) return { mean:null, sd:null };
+      const mean = arr.reduce((a,b)=>a+b,0) / arr.length;
+      const sd = Math.sqrt(arr.reduce((a,v)=>a+(v-mean)*(v-mean),0)/arr.length);
+      return { mean, sd };
+    }
+
+    // 渲染数据源统计
+    function renderSourceStats(results){
+      const tab = document.getElementById('sourceStats');
+      tab.innerHTML = '<tr><th>数据源</th><th>成功率</th><th>均值</th><th>标准差</th><th>误差范围</th></tr>';
+      
+      for(const source of ['sina','tencent']){
+        const prices = results.filter(r=>r.raw[source] && !r.raw[source].error).map(r=>r.raw[source].price);
+        const {mean,sd} = stats(prices);
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${source}</td>
+          <td>${(prices.length/results.length*100).toFixed(1)}%</td>
+          <td>${mean? mean.toFixed(3): 'N/A'}</td>
+          <td>${sd? sd.toFixed(3): 'N/A'}</td>
+          <td>${mean? `${(mean-2*sd).toFixed(2)} ~ ${(mean+2*sd).toFixed(2)}` : 'N/A'}</td>`;
+        tab.appendChild(row);
+      }
+    }
+
+    // 渲染指标统计
+    function renderIndStats(results){
+      const tab = document.getElementById('indStats');
+      tab.innerHTML = '<tr><th>指标</th><th>成功率</th><th>均值</th><th>标准差</th><th>风险等级分布</th></tr>';
+      
+      // 收集所有指标ID
+      const indIds = new Set();
+      for(const r of results){
+        if(r.analysis && r.analysis.indicators){
+          for(const ind of r.analysis.indicators){
+            indIds.add(ind.id);
+          }
+        }
+      }
+
+      for(const id of indIds){
+        const values = results.filter(r=>r.analysis && r.analysis.indicators)
+          .map(r=>r.analysis.indicators.find(i=>i.id===id))
+          .filter(i=>i && i.value!=='N/A')
+          .map(i=>parseFloat(i.value));
+        
+        const levels = results.filter(r=>r.analysis && r.analysis.indicators)
+          .map(r=>r.analysis.indicators.find(i=>i.id===id))
+          .filter(i=>i)
+          .map(i=>i.level);
+        
+        const levelCounts = Array(5).fill(0);
+        for(const l of levels) if(l>=0 && l<=4) levelCounts[l]++;
+        
+        const {mean,sd} = stats(values);
+        const name = results.find(r=>r.analysis && r.analysis.indicators)
+          ?.analysis.indicators.find(i=>i.id===id)?.name || id;
+        
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${name}</td>
+          <td>${(values.length/results.length*100).toFixed(1)}%</td>
+          <td>${mean? mean.toFixed(3): 'N/A'}</td>
+          <td>${sd? sd.toFixed(3): 'N/A'}</td>
+          <td>${levelCounts.map((c,i)=>`L${i}:${c}`).join(' ')}</td>`;
+        tab.appendChild(row);
+      }
+    }
+
+    // 导出完整报告
+    function exportReport(){
+      if(!testResults){
+        log('请先运行测试');
+        return;
+      }
+      
+      const codeEl = document.getElementById('code');
+      const intervalEl = document.getElementById('interval');
+      
+      const report = {
+        time: new Date().toISOString(),
+        code: codeEl ? codeEl.value : 'sh000001',
+        times: testResults.length,
+        interval: intervalEl ? intervalEl.value : '500',
+        results: testResults
+      };
+      const blob = new Blob([JSON.stringify(report,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stability_test_${report.code}_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 停止自动测试
+    function stopTest() {
+        isAutoTesting = false;
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+        
+        // 生成总体报告
+        if(autoTestData.totalRounds > 0) {
+            const finalReport = {
+                totalRounds: autoTestData.totalRounds,
+                successRate: ((autoTestData.successCount / autoTestData.totalRounds) * 100).toFixed(1) + '%',
+                avgResponseTime: (autoTestData.totalResponseTime / autoTestData.totalRounds).toFixed(0) + 'ms',
+                duration: ((Date.now() - autoTestData.startTime) / 1000).toFixed(0) + '秒',
+                allResults: autoTestData.allResults
+            };
+            console.log('自动测试最终报告:', finalReport);
+            
+            // 保存到localStorage
+            localStorage.setItem('autoTestReport', JSON.stringify(finalReport));
+        }
+    }
+
+    // 更新自动测试统计
+    function updateAutoStats() {
+        if(autoTestData.totalRounds > 0) {
+            document.getElementById('totalRounds').textContent = autoTestData.totalRounds;
+            document.getElementById('successRate').textContent = 
+                ((autoTestData.successCount / autoTestData.totalRounds) * 100).toFixed(1) + '%';
+            document.getElementById('avgResponse').textContent = 
+                (autoTestData.totalResponseTime / autoTestData.totalRounds).toFixed(0) + 'ms';
+        }
+    }
+
+    // 执行测试
+    async function runTest(){
+      const code = document.getElementById('code').value;
+      const times = parseInt(document.getElementById('times').value) || 15;
+      const interval = parseInt(document.getElementById('interval').value) || 500;
+      const autoMode = document.getElementById('autoMode').checked;
+      
+      if(autoMode) {
+          isAutoTesting = true;
+          document.getElementById('startBtn').disabled = true;
+          document.getElementById('stopBtn').disabled = false;
+          document.getElementById('autoStats').style.display = 'block';
+          
+          if(!autoTestData.startTime) {
+              autoTestData.startTime = Date.now();
+              autoTestData.totalRounds = 0;
+              autoTestData.successCount = 0;
+              autoTestData.totalResponseTime = 0;
+              autoTestData.allResults = [];
+          }
+      }
+      const results = [];
+      
+      // 初始化收集器和进度跟踪器
+      testCollector.init();
+      const progress = new ProgressTracker(times);
+      progress.start();
+      
+      log(`开始测试：${code}，${times}次，间隔${interval}ms`);
+      const progEl = document.getElementById('prog');
+      if (progEl) {
+        progEl.style.width = '0%';
+      }
+      
+      for(let i=0;i<times;i++){
+        const startTime = performance.now();
+        try{
+          // 获取实时数据（带重试）
+          const quote = await retryOperation(async () => {
+              return await DataSources.fetchQuote(code);
+          }, 3);
+          
+          // 获取K线数据（带重试）
+          const kline = await retryOperation(async () => {
+              return await DataSources.fetchKline(code, 15);
+          }, 3);
+          
+          // 分析指标
+          const analysis = kline.error? null : Indicators.analyze(quote, kline);
+          
+          const result = { quote, kline, analysis };
+          results.push(result);
+          
+          // 添加到收集器
+          testCollector.addResult({
+            responseTime: performance.now() - startTime,
+            price: quote.sina?.price || quote.tencent?.price,
+            volume: quote.sina?.volume || quote.tencent?.volume,
+            ma5: analysis?.indicators?.find(i => i.id === 'ma5')?.value,
+            ma20: analysis?.indicators?.find(i => i.id === 'ma20')?.value,
+            macd: analysis?.indicators?.find(i => i.id === 'macd')?.value,
+            rsi: analysis?.indicators?.find(i => i.id === 'rsi')?.value,
+            error: kline.error || analysis?.error
+          });
+          
+          // 更新进度
+          const progressPercent = (i+1)/times*100;
+          const progEl = document.getElementById('prog');
+          if (progEl) {
+            progEl.style.width = `${progressPercent}%`;
+          }
+          progress.update(i+1);
+          log(`#${i+1} 完成`);
+        }catch(e){
+          testCollector.addResult({
+            responseTime: performance.now() - startTime,
+            error: e.message
+          });
+          log(`#${i+1} 失败: ${e.message}`);
+        }
+        
+        if(i < times-1) await new Promise(r=>setTimeout(r,interval));
+      }
+      
+      const successCount = results.filter(r=>r.analysis&&!r.analysis.error).length;
+      log(`测试完成，成功 ${successCount}/${times}`);
+      testResults = results;
+      
+      // 更新自动测试统计
+      if(isAutoTesting) {
+          autoTestData.totalRounds++;
+          autoTestData.successCount += successCount;
+          autoTestData.totalResponseTime += results.reduce((sum, r) => 
+              sum + (r.quote ? (r.quote.responseTime || 0) : 0), 0);
+          autoTestData.allResults.push({
+              timestamp: new Date().toISOString(),
+              successRate: (successCount/times*100).toFixed(1) + '%',
+              results: results
+          });
+          updateAutoStats();
+          
+          // 如果仍在自动测试模式，继续下一轮
+          if(isAutoTesting) {
+              await new Promise(r => setTimeout(r, 1000)); // 轮次间暂停1秒
+              runTest();
+              return;
+          }
+      }
+      
+      // 渲染统计
+      renderSourceStats(results);
+      renderIndStats(results);
+    }
+  </script>
+</body>
+</html>

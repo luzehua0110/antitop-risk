@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>市场风险评估系统</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>市场风险评估系统</h1>
+    <div id="progress">数据初始化中...</div>
+    <div id="todo">待办事项加载中...</div>
+  </header>
+
+  <main>
+    <section id="controls">
+      <div id="dataSourceStatus"></div>
+      
+      <label for="indexSelect">指数:</label>
+      <select id="indexSelect">
+        <option value="sh000001">上证综指 (SH000001)</option>
+        <option value="sz399001">深证成指 (SZ399001)</option>
+        <option value="hs300">沪深300 (000300)</option>
+        <option value="sz399006">创业板指 (399006)</option>
+      </select>
+
+      <button id="refreshBtn">更新数据</button>
+      <button id="exportBtn">导出分析</button>
+    </section>
+
+    <section id="indicators">
+      <!-- 市场情绪指标组 -->
+      <div class="indicator-group" id="sentimentIndicators">
+        <h3>市场情绪指标</h3>
+        <div class="tooltip" data-tip="基于交易量、换手率、涨跌分布等衡量市场情绪">
+          市场情绪分析包含交投活跃度、资金流向等维度
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>数值</th>
+              <th>状态</th>
+              <th>趋势</th>
+            </tr>
+          </thead>
+          <tbody id="sentimentTable">
+            <!-- 由 JS 动态填充 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 技术指标组 -->
+      <div class="indicator-group" id="technicalIndicators">
+        <h3>技术分析指标</h3>
+        <div class="tooltip" data-tip="包含价格趋势、波动性、超买超卖等技术指标">
+          技术分析指标反映市场运行特征
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>数值</th>
+              <th>状态</th>
+              <th>趋势</th>
+            </tr>
+          </thead>
+          <tbody id="technicalTable">
+            <!-- 由 JS 动态填充 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 宏观指标组 -->
+      <div class="indicator-group" id="macroIndicators">
+        <h3>宏观经济指标</h3>
+        <div class="tooltip" data-tip="监控货币政策、经济增速、通胀等宏观因素">
+          宏观经济指标反映市场基本面
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>数值</th>
+              <th>状态</th>
+              <th>趋势</th>
+            </tr>
+          </thead>
+          <tbody id="macroTable">
+            <!-- 由 JS 动态填充 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 综合风险评估 -->
+      <div class="indicator-group" id="riskAssessment">
+        <h3>综合风险评估</h3>
+        <div id="riskLevel" class="risk-level-0">
+          当前风险等级: <span id="riskLevelText">计算中...</span>
+        </div>
+        <div id="riskDetail" style="margin-top: 12px; font-size: 14px;">
+          <!-- 由 JS 动态填充风险评估详情 -->
+        </div>
+      </div>
+    </section>
+
+    <section id="chartSection">
+      <div class="panel">
+        <h3>市场趋势分析</h3>
+        <div id="chart"></div>
+      </div>
+    </section>
+
+    <aside id="rightPanel">
+      <div class="panel" id="runInfo">
+        <h3>运行日志</h3>
+        <pre id="runLog"></pre>
+      </div>
+      <div class="panel" id="errorPanel">
+        <h3>异常信息</h3>
+        <pre id="errorLog"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <footer style="padding: 12px 24px; text-align: center; color: var(--muted); font-size: 13px;">
+    <div>数据来源：Wind、新浪财经、东方财富</div>
+    <div>免责声明：本系统仅供研究参考，不构成投资建议</div>
+  </footer>
+
+  <!-- 核心脚本 -->
+  <script src="./js/utils.js"></script>
+  <script src="./js/dataSources.js"></script>
+  <script src="./js/indicators.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

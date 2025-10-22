@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>自动化测试</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <h1>自动化测试运行器</h1>
+    <p>测试结果将显示在下方：</p>
+    <pre id="results"></pre>
+
+    <!-- 模拟UI元素 -->
+    <div id="progress"></div>
+    <div id="todo"></div>
+    <div id="runLog"></div>
+    <div id="errorLog"></div>
+    <div id="indexSelect"><option value="sh000001" selected>上证指数</option></div>
+    <div id="chart"></div>
+    <div id="riskLevel"></div>
+    <div id="riskDetail"></div>
+    <div id="indicators"></div>
+    <table id="sentimentTable"></table>
+    <table id="technicalTable"></table>
+    <table id="macroTable"></table>
+    <div id="riskLevelText"></div>
+
+    <div id="controls">
+        <button id="refreshBtn">更新数据</button>
+        <button id="exportBtn">导出分析</button>
+    </div>
+
+    <!-- 依赖的JS文件 -->
+    <script>
+        // 模拟 ECharts
+        var echarts = {
+            init: function() {
+                return {
+                    setOption: function() {},
+                    resize: function() {}
+                };
+            }
+        };
+    </script>
+    <script src="../js/utils.js"></script>
+    <script src="../js/dataSources.js"></script>
+    <script src="../js/indicators.js"></script>
+    <script src="../js/marketSentiment.js"></script>
+    <script src="../js/macroData.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/app.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            (function() {
+                // 初始化日志捕获对象
+                const capturedLogs = {
+                    console: [],
+                    runLog: [],
+                    errorLog: []
+                };
+
+                // 保存原始函数
+                const originalConsoleLog = console.log;
+                const originalConsoleError = console.error;
+
+                // --- Helper function to send results ---
+                async function sendResults() {
+                    // To avoid sending results multiple times
+                    if (window.resultsSent) return;
+                    window.resultsSent = true;
+
+                    console.log('sendResults called, capturedLogs:', capturedLogs);
+                    
+                    try {
+                        const response = await fetch('http://localhost:8001/save_result', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(capturedLogs)
+                        });
+                        console.log('Response status:', response.status);
+                        const data = await response.json();
+                        console.log('Results sent successfully:', data);
+                    } catch (e) {
+                        console.error('Error sending results:', e);
+                    }
+                }
+
+                // 1. 立即重写console函数
+                console.log = function(...args) {
+                    // 先调用原始console.log，确保日志正常显示
+                    originalConsoleLog.apply(console, args);
+                    
+                    // 然后处理日志捕获
+                    const message = args.map(arg => 
+                        typeof arg === 'string' ? arg : JSON.stringify(arg)
+                    ).join(' ');
+                    
+                    capturedLogs.console.push(message);
+                    
+                    // 检查自动化标记
+                    if (message.includes('---AUTOMATION: RUN_ONCE_SUCCESS---') || message.includes('---AUTOMATION: RUN_ONCE_FAILURE---')) {
+                        setTimeout(() => sendResults(), 100); // 延迟一点发送结果
+                    }
+                };
+
+                console.error = function(...args) {
+                    // 先调用原始console.error
+                    originalConsoleError.apply(console, args);
+                    
+                    // 然后处理日志捕获
+                    const message = ['[ERROR]', ...args].map(arg => 
+                        typeof arg === 'string' ? arg : JSON.stringify(arg)
+                    ).join(' ');
+                    
+                    capturedLogs.console.push(message);
+                };
+
+                window.onerror = function(message, source, lineno, colno, error) {
+                    const errorMsg = `[GLOBAL ERROR] ${message} at ${source}:${lineno}:${colno}`;
+                    capturedLogs.errorLog.push(errorMsg);
+                };
+
+                window.addEventListener('unhandledrejection', event => {
+                    const errorMsg = `[UNHANDLED PROMISE REJECTION] ${event.reason}`;
+                    capturedLogs.errorLog.push(errorMsg);
+                });
+
+                // 2. 等待utils加载后重写其日志函数
+                function setupUtilsOverride() {
+                    if (window.utils && window.utils.logRun && window.utils.logError) {
+                        // 保存原始函数
+                        const originalLogRun = window.utils.logRun;
+                        const originalLogError = window.utils.logError;
+                        
+                        window.utils.logRun = function(message) {
+                            // 先调用原始函数
+                            originalLogRun.call(this, message);
+                            // 然后捕获日志
+                            capturedLogs.runLog.push(message);
+                        };
+                        
+                        window.utils.logError = function(message) {
+                            // 先调用原始函数
+                            originalLogError.call(this, message);
+                            // 然后捕获日志
+                            capturedLogs.errorLog.push(message);
+                        };
+                        
+                        console.log('Utils日志函数已重写');
+                        return true;
+                    }
+                    return false;
+                }
+                
+                // 3. 运行应用主逻辑并持续观察
+                function displayResults() {
+                    document.getElementById('results').textContent = JSON.stringify(capturedLogs, null, 2);
+                }
+
+                setInterval(displayResults, 500); // 每500毫秒更新一次日志
+
+                // Set a timeout to send results anyway, in case the success/failure markers are not logged
+                setTimeout(sendResults, 10000); // 10 seconds timeout
+
+                // Poll for window.app and window.utils to be defined
+                const poll = setInterval(async () => {
+                    if (window.app && setupUtilsOverride()) {
+                        clearInterval(poll);
+                        console.log('开始执行自动化测试...');
+                        try {
+                            await window.app.runOnce();
+                            console.log('自动化测试执行完成');
+                        } catch (e) {
+                            console.error('Error during app.runOnce():', e);
+                        }
+                    }
+                }, 100);
+
+                // Stop polling after 10 seconds
+                setTimeout(() => clearInterval(poll), 10000);
+            })();
+        });
+    </script>
+</body>
+</html>
